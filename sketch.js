@@ -11,14 +11,26 @@ const SPEC = {
   diameterMax: 300,      // px at 16 mph
   sizeEaseSeconds: 2,    // size eases to each new value over 2 seconds
 
-  // Seed shape (Visual design section of SPEC.md)
+  // Seed shape, from the Seed component in Figma (a 100 × 124 seed; x and y measured from its center).
   seedTallness: 1.24,    // the seed is 1.24 × as tall as it is wide
   edgeWidth: 6,          // px edge in --color-display-ground
-  sheenWidth: 0.62,      // sheen is 62% × 60% of the seed, near the top left
-  sheenHeight: 0.60,
-  sheenOpacity: 0.16,
-  glintSize: 0.16,       // glint is 16% of seed width
   rotationVariation: 35, // ± degrees
+  dry: {                 // Seed, Wet=Off
+    sheen: { x: -5, y: -11, w: 62, h: 74, opacity: 0.16 },
+    glint: { x: -16, y: -31, w: 16, h: 10, opacity: 0.9 },
+  },
+  wet: {                 // Seed, Wet=On
+    sheen: { x: -5, y: -11, w: 70, h: 82, opacity: 0.32 },
+    glint: { x: -16, y: -32, w: 28, h: 16, opacity: 1 },
+    streak: { x: 28, y: -2, w: 8, h: 40, rotate: 12, opacity: 0.55 },
+    droplet: { x: 15, y: 33, w: 14, h: 14, opacity: 0.85 },
+  },
+
+  // Hero effect: wet gloss. Rain 0 to 0.5 in/hr moves every seed from dry to wet.
+  rainMax: 0.5,          // in/hr
+  liveRainPerHour: 4,    // live precipitation is the past 15 minutes, so × 4 gives in/hr
+  wetSeconds: 2,         // seconds to get fully wet when rain starts
+  drySeconds: 20 * 60,   // dries back over 20 minutes after rain reaches 0
 
   // Row: Temperature → Seed color. Four stops, blended between them, held at both ends.
   colorStops: [
@@ -53,6 +65,7 @@ function token(name) {
 let colors;
 let stops; // the color stops, with each token read into a p5 color
 
+let wetness = 0; // 0 is dry, 1 is fully wet
 let flowTime = 0; // advances faster in stronger wind
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -128,6 +141,19 @@ function updateSize() {
   size.now = lerp(size.from, size.to, eased);
 }
 
+// Draws one layer of the seed from the Figma measurements, blending dry to wet.
+function layer(ctx, w, dry, wet, t) {
+  const x = lerp(dry.x, wet.x, t) * w / 100;
+  const y = lerp(dry.y, wet.y, t) * w / 100;
+  const rw = (lerp(dry.w, wet.w, t) * w) / 200;
+  const rh = (lerp(dry.h, wet.h, t) * w) / 200;
+  ctx.globalAlpha = lerp(dry.opacity, wet.opacity, t);
+  if (ctx.globalAlpha <= 0) return;
+  ctx.beginPath();
+  ctx.ellipse(x, y, rw, rh, radians(wet.rotate || 0), 0, Math.PI * 2);
+  ctx.fill();
+}
+
 function drawSeed(ctx, x, y, d, angle) {
   const w = d;
   const h = d * SPEC.seedTallness;
@@ -143,23 +169,43 @@ function drawSeed(ctx, x, y, d, angle) {
   ctx.fill();
   ctx.stroke();
 
-  // Sheen: a soft highlight near the top left
-  ctx.globalAlpha = SPEC.sheenOpacity;
+  // Sheen, glint, and (in rain) a wet streak and droplet, all in creamy white
   ctx.fillStyle = colors.shine;
-  ctx.beginPath();
-  ctx.ellipse(-w * 0.1, -h * 0.12, (w * SPEC.sheenWidth) / 2, (h * SPEC.sheenHeight) / 2, 0, 0, Math.PI * 2);
-  ctx.fill();
+  const { dry, wet } = SPEC;
+  layer(ctx, w, dry.sheen, wet.sheen, wetness);
+  layer(ctx, w, dry.glint, wet.glint, wetness);
+}
 
-  // Glint: a small bright spot inside the sheen
-  ctx.globalAlpha = 1;
-  const g = w * SPEC.glintSize;
-  ctx.beginPath();
-  ctx.ellipse(-w * 0.2, -h * 0.24, g / 2, g / 2, 0, 0, Math.PI * 2);
-  ctx.fill();
+// Wet streak and droplet sit on the lower right of each seed, where the next row overlaps,
+// so they are drawn in a second pass on top of the whole field, like water resting on it.
+function drawWater(ctx, seeds) {
+  const { wet } = SPEC;
+  ctx.fillStyle = colors.shine;
+  for (const seed of seeds) {
+    const cos = Math.cos(seed.angle);
+    const sin = Math.sin(seed.angle);
+    ctx.setTransform(cos, sin, -sin, cos, seed.x, seed.y);
+    layer(ctx, seed.d, { ...wet.streak, opacity: 0 }, wet.streak, wetness);
+    layer(ctx, seed.d, { ...wet.droplet, opacity: 0 }, wet.droplet, wetness);
+  }
+}
+
+// Hero effect: wet gloss. Rain in in/hr; touchscreen values are already in/hr.
+function rainPerHour() {
+  const rain = Weather.get('precipitation', 0);
+  return Weather.mode === 'override' ? rain : rain * SPEC.liveRainPerHour;
+}
+
+function updateWetness() {
+  const target = constrain(rainPerHour() / SPEC.rainMax, 0, 1);
+  const seconds = deltaTime / 1000;
+  if (target > wetness) wetness = Math.min(target, wetness + seconds / SPEC.wetSeconds);
+  else wetness = Math.max(target, wetness - seconds / SPEC.drySeconds);
 }
 
 function draw() {
   updateSize();
+  updateWetness();
   colors.seed = colorForTemperature(Weather.get('temperature_2m', SPEC.colorStops[0].temp)).toString();
   const ctx = drawingContext;
 
@@ -179,6 +225,7 @@ function draw() {
   const e = 0.01;
   ctx.strokeStyle = colors.ground;
   ctx.lineWidth = SPEC.edgeWidth;
+  const seeds = [];
   const firstRow = Math.floor(-margin / step);
   for (let row = firstRow; row * step < height + margin; row++) {
     const offset = Math.abs(row) % 2 === 0 ? 0 : step / 2;
@@ -199,8 +246,10 @@ function draw() {
       // Seeds lean with the fold, with ±35° of steady variation from a noise field.
       const angle = here.lift * 0.4 + constrain((noise(bx * 0.002, by * 0.002) - 0.5) * 2.5, -1, 1) * variation;
       drawSeed(ctx, x, y, d * stretch, angle);
+      if (wetness > 0) seeds.push({ x, y, d: d * stretch, angle });
     }
   }
+  if (wetness > 0) drawWater(ctx, seeds);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
 }
