@@ -37,6 +37,9 @@ const SPEC = {
   foldDepth: 88,         // px each seed is pushed by the folds at 1× swirl
   maxStretch: 1.5,       // seeds grow up to this much where folds pull apart, so no gaps open
 
+  // Row: Reduced-motion setting → Flow speed
+  reducedSpeed: 0.25,    // 25% speed when the visitor's device asks for reduced motion; swirl held at 1×
+
   // Row: Wind speed → Seed spacing
   spacingCalm: 0.65,     // grid spacing as a multiple of seed diameter at 1 mph
   spacingWindy: 0.53,    // tightens to this at 16 mph, so no gaps open between large seeds
@@ -51,6 +54,7 @@ let colors;
 let stops; // the color stops, with each token read into a p5 color
 
 let flowTime = 0; // advances faster in stronger wind
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 // Seed size eases from where it is to where the wind says, over sizeEaseSeconds.
 const size = { from: null, to: null, startedAt: 0, now: null };
@@ -95,7 +99,10 @@ function spacingForDiameter(d) {
 // Row: Wind speed → Flow speed and swirl. Follows the eased size, so it changes with the wind.
 function flowForDiameter(d) {
   const t = (d - SPEC.diameterMin) / (SPEC.diameterMax - SPEC.diameterMin);
-  return { speed: lerp(SPEC.speedCalm, SPEC.speedWindy, t), swirl: lerp(SPEC.swirlCalm, SPEC.swirlWindy, t) };
+  const speed = lerp(SPEC.speedCalm, SPEC.speedWindy, t);
+  // Row: Reduced-motion setting. Calm but never frozen; size and color still follow the weather.
+  if (reducedMotion.matches) return { speed: speed * SPEC.reducedSpeed, swirl: SPEC.swirlCalm };
+  return { speed, swirl: lerp(SPEC.swirlCalm, SPEC.swirlWindy, t) };
 }
 
 // Ribbon folds: two layered sine waves drifting across the screen.
