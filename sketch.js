@@ -20,6 +20,14 @@ const SPEC = {
   glintSize: 0.16,       // glint is 16% of seed width
   rotationVariation: 35, // ± degrees
 
+  // Row: Temperature → Seed color. Four stops, blended between them, held at both ends.
+  colorStops: [
+    { temp: 41.5, token: '--color-kale-purple-800' },
+    { temp: 53, token: '--color-kale-purple-700' },
+    { temp: 65, token: '--color-pomegranate-crimson-400' },
+    { temp: 77, token: '--color-pomegranate-crimson-300' },
+  ],
+
   // Row: Wind speed → Seed spacing
   spacingCalm: 0.65,     // grid spacing as a multiple of seed diameter at 1 mph
   spacingWindy: 0.53,    // tightens to this at 16 mph, so no gaps open between large seeds
@@ -31,6 +39,7 @@ function token(name) {
 }
 
 let colors;
+let stops; // the color stops, with each token read into a p5 color
 
 // Seed size eases from where it is to where the wind says, over sizeEaseSeconds.
 const size = { from: null, to: null, startedAt: 0, now: null };
@@ -40,9 +49,24 @@ function setup() {
   createCanvas(DISPLAY_W, DISPLAY_H).parent('display');
   colors = {
     ground: token('--color-display-ground'),
-    seed: token('--color-kale-purple-800'), // the 41.5°F stop, until the Seed color row is built
+    seed: null, // set every frame by the Seed color row
     shine: token('--color-creamy-white-100'),
   };
+  stops = SPEC.colorStops.map((stop) => ({ temp: stop.temp, color: color(token(stop.token)) }));
+}
+
+// Row: Temperature → Seed color.
+function colorForTemperature(f) {
+  const first = stops[0];
+  const last = stops[stops.length - 1];
+  if (f <= first.temp) return first.color;
+  if (f >= last.temp) return last.color;
+  for (let i = 0; i < stops.length - 1; i++) {
+    const a = stops[i];
+    const b = stops[i + 1];
+    if (f <= b.temp) return lerpColor(a.color, b.color, (f - a.temp) / (b.temp - a.temp));
+  }
+  return last.color;
 }
 
 // Row: Wind speed → Seed diameter. 1–16 mph maps to 96–300 px, held at both ends.
@@ -103,6 +127,7 @@ function drawSeed(ctx, x, y, d, angle) {
 
 function draw() {
   updateSize();
+  colors.seed = colorForTemperature(Weather.get('temperature_2m', SPEC.colorStops[0].temp)).toString();
   const ctx = drawingContext;
 
   // The browser canvas accepts any CSS color, including oklch.
