@@ -28,6 +28,15 @@ const SPEC = {
     { temp: 77, token: '--color-pomegranate-crimson-300' },
   ],
 
+  // Row: Wind speed → Flow speed and swirl (flow shape carried over from the Lovable prototype)
+  speedCalm: 1,          // flow speed multiplier at 1 mph
+  speedWindy: 2,         // at 16 mph
+  swirlCalm: 1,          // swirl multiplier at 1 mph
+  swirlWindy: 1.8,       // at 16 mph
+  flowRate: 0.12,        // how far the folds travel per second at 1× speed
+  foldDepth: 88,         // px each seed is pushed by the folds at 1× swirl
+  maxStretch: 1.5,       // seeds grow up to this much where folds pull apart, so no gaps open
+
   // Row: Wind speed → Seed spacing
   spacingCalm: 0.65,     // grid spacing as a multiple of seed diameter at 1 mph
   spacingWindy: 0.53,    // tightens to this at 16 mph, so no gaps open between large seeds
@@ -40,6 +49,8 @@ function token(name) {
 
 let colors;
 let stops; // the color stops, with each token read into a p5 color
+
+let flowTime = 0; // advances faster in stronger wind
 
 // Seed size eases from where it is to where the wind says, over sizeEaseSeconds.
 const size = { from: null, to: null, startedAt: 0, now: null };
@@ -79,6 +90,21 @@ function diameterForWind(mph) {
 function spacingForDiameter(d) {
   const t = (d - SPEC.diameterMin) / (SPEC.diameterMax - SPEC.diameterMin);
   return lerp(SPEC.spacingCalm, SPEC.spacingWindy, t);
+}
+
+// Row: Wind speed → Flow speed and swirl. Follows the eased size, so it changes with the wind.
+function flowForDiameter(d) {
+  const t = (d - SPEC.diameterMin) / (SPEC.diameterMax - SPEC.diameterMin);
+  return { speed: lerp(SPEC.speedCalm, SPEC.speedWindy, t), swirl: lerp(SPEC.swirlCalm, SPEC.swirlWindy, t) };
+}
+
+// Ribbon folds: two layered sine waves drifting across the screen.
+// Returns how far a seed at (u, v) is pushed, plus how raised that spot of the fold is.
+function fold(u, v, time, swirl) {
+  const f = Math.sin(v * 5.2 + u * 2.1 + time * 1.3 + Math.sin(u * 3.4 - time * 0.7) * 1.4 * swirl);
+  const r = Math.sin(u * 4.3 - v * 1.7 - time * 0.9 + Math.cos(v * 2.6 + time * 0.5) * 1.2 * swirl);
+  const depth = SPEC.foldDepth * swirl;
+  return { dx: f * depth + r * depth * 0.5, dy: r * depth + f * depth * 0.4, lift: f * 0.6 + r * 0.4 };
 }
 
 function updateSize() {
@@ -140,15 +166,32 @@ function draw() {
   const d = size.now;
   const step = d * spacingForDiameter(d);
   const variation = radians(SPEC.rotationVariation);
+  const flow = flowForDiameter(d);
+  flowTime += (deltaTime / 1000) * SPEC.flowRate * flow.speed;
+  const margin = SPEC.foldDepth * SPEC.swirlWindy * 1.5 + step; // extra seeds past each edge so folds never pull the field away from it
+  const e = 0.01;
   ctx.strokeStyle = colors.ground;
   ctx.lineWidth = SPEC.edgeWidth;
-  for (let row = -1; row * step < height + step; row++) {
-    const offset = row % 2 === 0 ? 0 : step / 2;
-    for (let x = -step + offset; x < width + step; x += step) {
-      const y = row * step;
-      // Each seed's tilt comes from a smooth noise field, so it stays steady as sizes change.
-      const angle = constrain((noise(x * 0.002, y * 0.002) - 0.5) * 2.5, -1, 1) * variation;
-      drawSeed(ctx, x, y, d, angle);
+  const firstRow = Math.floor(-margin / step);
+  for (let row = firstRow; row * step < height + margin; row++) {
+    const offset = Math.abs(row) % 2 === 0 ? 0 : step / 2;
+    for (let bx = -margin + offset; bx < width + margin; bx += step) {
+      const by = row * step;
+      const u = bx / width;
+      const v = by / height;
+      const here = fold(u, v, flowTime, flow.swirl);
+      const x = bx + here.dx;
+      const y = by + here.dy;
+      if (x < -d || x > width + d || y < -d || y > height + d) continue;
+      // Where the folds pull seeds apart, grow them a little so the screen stays full.
+      const across = fold(u + e, v, flowTime, flow.swirl);
+      const down = fold(u, v + e, flowTime, flow.swirl);
+      const stretchX = 1 + (across.dx - here.dx) / (e * width);
+      const stretchY = 1 + (down.dy - here.dy) / (e * height);
+      const stretch = constrain(Math.max(stretchX, stretchY), 1, SPEC.maxStretch);
+      // Seeds lean with the fold, with ±35° of steady variation from a noise field.
+      const angle = here.lift * 0.4 + constrain((noise(bx * 0.002, by * 0.002) - 0.5) * 2.5, -1, 1) * variation;
+      drawSeed(ctx, x, y, d * stretch, angle);
     }
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
