@@ -1,20 +1,26 @@
-# Build B specification: [your partner program]
+# Build B specification: Culinary Arts
 
 Write this so someone who has never seen your Figma file could build the Display from it.
 
 ## Overview
 
-Two or three sentences: what the Display shows, what drives it, and what a visitor notices over a whole day.
+The Display is always completely full of glossy, translucent seeds borrowed from pomegranate arils, flowing in slow ribbon-like folds. Wind sets how big the seeds are and how fast the field churns (calm air means many small seeds drifting slowly; strong wind means fewer, larger seeds curling fast), temperature sets their color from dark kale purple when cold to pink when warm, and rain makes every seed look wet and glossy. Over a whole day, a visitor sees the field shift from a fine, dark-purple texture on cold, still mornings to a looser, pinker field on warm, windy afternoons.
 
-Figma project file: [view link]
+Display size: 2160 × 3840 px, portrait. All pixel values below are at full Display size (the Figma frames are designed at half size, 1080 × 1920).
+
+Figma project file: https://www.figma.com/design/VT84XoAlgHzFgpPYg5dL3X/d4d-build-b
 
 ## Inputs
 
 | Input | Open-Meteo variable | Unit | Range you design for | How often it updates |
 |---|---|---|---|---|
-| | | | | |
+| Temperature | `temperature_2m` | °F (`temperature_unit=fahrenheit`) | 41.5 to 77 | Every 10 minutes (`refreshMinutes` in weather.js) |
+| Wind speed | `wind_speed_10m` | mph (`wind_speed_unit=mph`) | 1 to 16 | Every 10 minutes |
+| Rain | `precipitation` | inches (`precipitation_unit=inch`) | 0 to 0.5 in/hr | Every 10 minutes |
 
-Weather data comes from Open-Meteo. Credit line: "Weather data by Open-Meteo.com", linked to https://open-meteo.com/, shown on [the Display or the touchscreen].
+Note on rain: Open-Meteo reports current `precipitation` as the total from the preceding 15 minutes (the response's `interval` field, 900 seconds), not per hour. Convert to in/hr by multiplying by 4 before mapping (0.125 in per 15 min = 0.5 in/hr).
+
+Weather data comes from Open-Meteo. Credit line: "Weather data by Open-Meteo.com", linked to https://open-meteo.com/, shown on the Display, directly under the caption, in the caption band at the bottom of the screen.
 
 ## Mapping table
 
@@ -22,22 +28,69 @@ One row per behavior. Every row needs a numeric range in and a numeric range out
 
 | Input | Range in | What changes | Range out | Over a whole day |
 |---|---|---|---|---|
-| Example: Wind speed | 0 to 40 mph | Angle of new lines | 0 to 35 degrees from level | Lines accumulate. Nothing fades. |
-| | | | | |
+| Wind speed | 1 to 16 mph | Seed diameter | 96 to 300 px, linear (1 mph = 96, 5 = 150, 8 = 192, 12 = 246, 16 = 300). Held at 300 px above 16 mph and 96 px below 1 mph. Size eases to each new value over 2 seconds. | Seeds swell and shrink with the wind. The screen is never empty. |
+| Wind speed | 1 to 16 mph | Seed spacing (and so seed count) | Offset grid spaced at 0.65 × diameter at 1 mph, tightening linearly to 0.53 × at 16 mph. About 2,400 seeds at 1 mph down to about 470 at 16 mph. | Calm hours show a fine, dense field; windy hours a loose field of large seeds. No gaps ever open. |
+| Wind speed | 1 to 16 mph | Flow speed and swirl | Speed 1× to 2×, swirl 1× to 1.8×, linear. Held above 16 mph. | Still mornings drift slowly; gusty afternoons visibly churn. |
+| Temperature | 41.5 to 77°F | Seed color | Four stops, blended between them: `--color-kale-purple-800` at 41.5°F, `--color-kale-purple-700` at 53°F, `--color-pomegranate-crimson-400` at 65°F, `--color-pomegranate-crimson-300` at 77°F. Held at both ends. | Dark purple on cold mornings, pink on warm afternoons, back toward purple as evening cools. |
+| Reduced-motion setting | Off or on | Flow speed | Normal flow, or 25% speed with swirl held at 1×. Size and color still follow the weather. | The piece stays alive but calm; it never freezes. |
+| Hero effect: wet gloss | 0 to 0.5 in/hr rain | Sheen opacity on every seed | 16% to 32%, linear | Dries back to 16% over 20 minutes after rain reaches 0. |
+| Hero effect: wet gloss | 0 to 0.5 in/hr rain | Glint size (width of seed) | 16% to 28% of seed width, linear | Dries back over 20 minutes. |
+| Hero effect: wet gloss | 0 to 0.5 in/hr rain | Wet streak and droplet on each seed | Streak opacity 0% to 55%, droplet opacity 0% to 85%, linear | Fade out over 20 minutes after rain stops. |
+| Hero effect: wet gloss | Rain above 0 | Caption | Adds a second line: "Rain 0.3 in/hr" (one decimal) | Line disappears when rain reads 0. |
 
-Hero effect: [name the effect and add its rows above]
+Hero effect: wet gloss. Seeds only: the background, seed colors, and seed sizes do not change with rain.
+
+Each seed (see the Seed component in Figma): an ellipse 1.24 × as tall as it is wide, filled with the temperature color, with a 6 px edge in `--color-display-ground`; a sheen ellipse (62% × 60% of the seed, near the top left) and a small glint, both in `--color-creamy-white-100`. Each seed is rotated to follow the flow, with ±35° of random variation.
+
+Caption band: a strip 688 px tall across the bottom of the Display, filled with `--color-display-ground` at 78% opacity. Caption text "66°F · Wind 9 mph" in Figtree SemiBold 144 px, `--color-display-caption`. Credit line in Figtree Regular 56 px, `--color-display-credit`, below the caption. Keep both inside the 128 px safe margin.
 
 ## Tokens
 
 | Figma variable | CSS token in app.css | Value |
 |---|---|---|
-| Example: color/chalk/500 | --color-chalk-500 | |
-| | | |
+| display/ground | `--color-display-ground` | #25182F |
+| display/caption | `--color-display-caption` | #EAE6E8 |
+| display/credit | `--color-display-credit` | #ADAAA5 |
+| kale-purple/800 | `--color-kale-purple-800` | #352243 |
+| kale-purple/700 | `--color-kale-purple-700` | #4E3D59 |
+| pomegranate-crimson/400 | `--color-pomegranate-crimson-400` | #B15259 |
+| pomegranate-crimson/300 | `--color-pomegranate-crimson-300` | #C37C7F |
+| creamy-white/100 | `--color-creamy-white-100` | #EAE6E8 |
+| background (light mode) | `--color-background` | #EAE6E8 |
+| foreground | `--color-foreground` | #25182F |
+| muted-foreground | `--color-muted-foreground` | #5F5D59 |
+| card | `--color-card` | #EAE6E8 |
+| border | `--color-border` | #BFBCC6 |
+| primary | `--color-primary` | #8C000C |
+| primary-foreground | `--color-primary-foreground` | #EAE6E8 |
+| accent | `--color-accent` | #E8CECC |
+| ring | `--color-ring` | #B15259 |
+| family/sans | `--font-sans` | "Figtree", sans-serif |
+
+Where a Figma variable points at another variable (for example, display/ground points at kale-purple/900), the value above is the final color it resolves to.
+
+sketch.js reads the background as `--color-display-bg` by default. Change that name in sketch.js to `--color-display-ground` to match.
 
 ## Touchscreen
 
+Touchscreen: 1920 × 1080, landscape. Every control sits in the lower two-thirds. Touch targets are 96 px tall with at least 16 px between them. No hover states, no typing.
+
 | Screen | Control | Mapping row it drives |
 |---|---|---|
-| | | |
+| Default / Current weather | "Take the controls" button | Switches to User control. Display keeps live weather until a slider or preset is touched. |
+| Default / Current weather | (Readouts only: temperature, wind, rain) | None. Shows live values in text. |
+| User control | Wind slider, 1 to 16 mph | Wind speed rows (seed diameter, spacing, flow) |
+| User control | Temperature slider, 41.5 to 77°F | Seed color row |
+| User control | Rain slider, 0 to 0.5 in/hr | Hero effect: wet gloss rows |
+| User control | Presets: Calm morning (45°F, 2 mph, no rain), Windy afternoon (77°F, 16 mph, no rain), Rainy evening (66°F, 9 mph, 0.5 in/hr) | Sets all three sliders at once, so it drives all rows. |
+| User control | "Back to live weather" button | Ends the override right away. |
+| (Nobody touches the screen) | After 2 minutes without a touch (`overrideMinutes: 2` in weather.js) | Returns to live weather and the Default screen. The Display eases from the chosen values to live values over 5 seconds. |
 
-Reference frames and screen exports are in `design/`.
+Reference frames and screen exports are in `design/`:
+
+- `design/reference-calm.png`: Calm, 45°F, wind 2 mph, 9:00 AM
+- `design/reference-extreme.png`: Extreme, 77°F, wind 16 mph, 3:00 PM
+- `design/reference-late-afternoon.png`: Late afternoon, 66°F, wind 9 mph, 5:00 PM
+- `design/hero-wet-gloss-off.png` and `design/hero-wet-gloss-full.png`: Wet gloss at no rain and at 0.5 in/hr
+- `design/touchscreen-default.png`: Default / Current weather
+- `design/touchscreen-user-control.png`: User control

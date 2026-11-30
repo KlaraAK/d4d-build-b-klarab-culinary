@@ -15,7 +15,7 @@ const WEATHER_SETTINGS = {
 
   // The Open-Meteo variables in the Inputs section of your SPEC.md.
   // Use the names from the Current Weather list at open-meteo.com/en/docs.
-  variables: ["temperature_2m", "wind_speed_10m", "wind_direction_10m", "precipitation"],
+  variables: ["temperature_2m", "wind_speed_10m", "precipitation"],
 
   // Units. Match the "Range in" column of your mapping table.
   temperature_unit: "fahrenheit",
