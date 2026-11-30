@@ -9,7 +9,25 @@
   so sketch.js can read them.
 */
 @theme static {
-  --color-display-bg: #111111;
+--color-display-ground: #25182F;
+--color-display-caption: #EAE6E8;
+--color-display-credit: #ADAAA5;
+--color-kale-purple-800: #352243;
+--color-kale-purple-700: #4E3D59;
+--color-pomegranate-crimson-400: #B15259;
+--color-pomegranate-crimson-300: #C37C7F;
+--color-creamy-white-100:#EAE6E8;
+--color-background: #EAE6E8;
+--color-foreground: #25182F;
+--color-muted-foreground: #5F5D59;
+--color-card: #EAE6E8;
+--color-border: #BFBCC6;
+--color-primary: #8C000C;
+--color-primary-foreground: #EAE6E8;
+--color-accent: #E8CECC;
+--color-ring: #B15259;
+--font-sans: "Figtree", sans-serif;
+
 }
 
 /* Preview only: scales the full-size Display to fit your browser window. */
