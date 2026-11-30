@@ -4,13 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Build B Display</title>
+  <!-- Figtree, the typeface in the @theme block (--font-sans), for the caption and credit. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&display=swap">
   <link rel="stylesheet" href="output.css">
 </head>
 <body class="m-0 overflow-hidden bg-black">
   <main id="display"></main>
 
-  <!-- Open-Meteo requires this credit wherever its data is displayed. -->
-  <!-- <p><a href="https://open-meteo.com/">Weather data by Open-Meteo.com</a></p> -->
+  <!-- Open-Meteo requires a credit wherever its data is displayed. sketch.js draws it in the caption band. -->
 
   <script src="https://cdn.jsdelivr.net/npm/p5@2.3.4/lib/p5.min.js"></script>
   <script src="channel.js"></script>

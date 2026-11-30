@@ -32,6 +32,11 @@ const SPEC = {
   wetSeconds: 2,         // seconds to get fully wet when rain starts
   drySeconds: 20 * 60,   // dries back over 20 minutes after rain reaches 0
 
+  // Caption band (from the Wet gloss frames in Figma, at full Display size)
+  band: { y: 3152, height: 688, opacity: 0.78 },
+  caption: { x: 192, y: 3200, size: 144, lineHeight: 172, weight: 600 },
+  credit: { x: 192, y: 3568, size: 56, weight: 400, text: 'Weather data by Open-Meteo.com' },
+
   // Row: Temperature → Seed color. Four stops, blended between them, held at both ends.
   colorStops: [
     { temp: 41.5, token: '--color-kale-purple-800' },
@@ -63,6 +68,7 @@ function token(name) {
 }
 
 let colors;
+let fontFamily;
 let stops; // the color stops, with each token read into a p5 color
 
 let wetness = 0; // 0 is dry, 1 is fully wet
@@ -79,7 +85,10 @@ function setup() {
     ground: token('--color-display-ground'),
     seed: null, // set every frame by the Seed color row
     shine: token('--color-creamy-white-100'),
+    caption: token('--color-display-caption'),
+    credit: token('--color-display-credit'),
   };
+  fontFamily = token('--font-sans');
   stops = SPEC.colorStops.map((stop) => ({ temp: stop.temp, color: color(token(stop.token)) }));
 }
 
@@ -203,6 +212,31 @@ function updateWetness() {
   else wetness = Math.max(target, wetness - seconds / SPEC.drySeconds);
 }
 
+// Caption band: live readout, a rain line while it rains, and the Open-Meteo credit.
+function drawCaption(ctx) {
+  const { band, caption, credit } = SPEC;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = band.opacity;
+  ctx.fillStyle = colors.ground;
+  ctx.fillRect(0, band.y, width, band.height);
+
+  ctx.globalAlpha = 1;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  const temp = Math.round(Weather.get('temperature_2m', SPEC.colorStops[0].temp));
+  const wind = Math.round(Weather.get('wind_speed_10m', SPEC.windMin));
+  ctx.fillStyle = colors.caption;
+  ctx.font = `${caption.weight} ${caption.size}px ${fontFamily}`;
+  ctx.fillText(`${temp}°F · Wind ${wind} mph`, caption.x, caption.y);
+  // Hero effect: wet gloss caption row. Adds a rain line; it disappears when rain reads 0.
+  const rain = rainPerHour().toFixed(1);
+  if (Number(rain) > 0) ctx.fillText(`Rain ${rain} in/hr`, caption.x, caption.y + caption.lineHeight);
+
+  ctx.fillStyle = colors.credit;
+  ctx.font = `${credit.weight} ${credit.size}px ${fontFamily}`;
+  ctx.fillText(credit.text, credit.x, credit.y);
+}
+
 function draw() {
   updateSize();
   updateWetness();
@@ -250,6 +284,7 @@ function draw() {
     }
   }
   if (wetness > 0) drawWater(ctx, seeds);
+  drawCaption(ctx);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
 }
