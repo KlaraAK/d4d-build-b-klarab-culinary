@@ -20,8 +20,9 @@ const SPEC = {
   glintSize: 0.16,       // glint is 16% of seed width
   rotationVariation: 35, // ± degrees
 
-  // Row: Wind speed → Seed spacing (fixed at the 1 mph value until that row is built)
-  spacing: 0.65,         // grid spacing as a multiple of seed diameter
+  // Row: Wind speed → Seed spacing
+  spacingCalm: 0.65,     // grid spacing as a multiple of seed diameter at 1 mph
+  spacingWindy: 0.53,    // tightens to this at 16 mph, so no gaps open between large seeds
 };
 
 // Reads a token from the @theme block in app.css.
@@ -48,6 +49,12 @@ function setup() {
 function diameterForWind(mph) {
   const t = constrain((mph - SPEC.windMin) / (SPEC.windMax - SPEC.windMin), 0, 1);
   return lerp(SPEC.diameterMin, SPEC.diameterMax, t);
+}
+
+// Row: Wind speed → Seed spacing. Follows the eased size, so spacing and size change together.
+function spacingForDiameter(d) {
+  const t = (d - SPEC.diameterMin) / (SPEC.diameterMax - SPEC.diameterMin);
+  return lerp(SPEC.spacingCalm, SPEC.spacingWindy, t);
 }
 
 function updateSize() {
@@ -106,7 +113,7 @@ function draw() {
 
   // Offset grid that always covers the whole screen, with one extra seed past each edge.
   const d = size.now;
-  const step = d * SPEC.spacing;
+  const step = d * spacingForDiameter(d);
   const variation = radians(SPEC.rotationVariation);
   ctx.strokeStyle = colors.ground;
   ctx.lineWidth = SPEC.edgeWidth;
