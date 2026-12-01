@@ -37,3 +37,49 @@
   width: auto !important;
   margin: 0 auto;
 }
+
+/*
+  Touchscreen sliders: a 96 px thumb on a thick track, in the theme colors.
+  touchscreen-screens.js sets --fill so the track is colored up to the thumb.
+*/
+.weather-slider {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: calc(var(--spacing) * 24);
+  margin: 0;
+  background: transparent;
+  touch-action: none;
+}
+.weather-slider::-webkit-slider-runnable-track {
+  height: calc(var(--spacing) * 3);
+  border-radius: calc(infinity * 1px);
+  background: linear-gradient(to right, var(--color-primary) var(--fill, 50%), var(--color-border) var(--fill, 50%));
+}
+.weather-slider::-moz-range-track {
+  height: calc(var(--spacing) * 3);
+  border-radius: calc(infinity * 1px);
+  background: linear-gradient(to right, var(--color-primary) var(--fill, 50%), var(--color-border) var(--fill, 50%));
+}
+.weather-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: calc(var(--spacing) * 24);
+  height: calc(var(--spacing) * 24);
+  margin-top: calc(var(--spacing) * -10.5);
+  border: calc(var(--spacing) * 1.5) solid var(--color-ring);
+  border-radius: calc(infinity * 1px);
+  background: var(--color-card);
+}
+.weather-slider::-moz-range-thumb {
+  width: calc(var(--spacing) * 21);
+  height: calc(var(--spacing) * 21);
+  border: calc(var(--spacing) * 1.5) solid var(--color-ring);
+  border-radius: calc(infinity * 1px);
+  background: var(--color-card);
+}
+
+/* A chosen preset is marked with the primary color. */
+.preset-button[aria-pressed="true"] {
+  border-color: var(--color-primary);
+  background: var(--color-accent);
+}
