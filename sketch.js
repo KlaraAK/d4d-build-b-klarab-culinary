@@ -38,7 +38,7 @@ const SPEC = {
   // Caption band (from the Wet gloss frames in Figma, at full Display size)
   band: { y: 3152, height: 688, opacity: 0.78 },
   caption: { x: 192, y: 3200, size: 144, lineHeight: 172, weight: 600 },
-  credit: { x: 192, y: 3568, size: 56, weight: 400, text: 'Weather data by Open-Meteo.com' },
+  credit: { x: 192, y: 3568, size: 56, weight: 400, text: 'Weather data by Open-Meteo.com (CC BY 4.0)' },
 
   // Row: Temperature → Seed color. Four stops, blended between them, held at both ends.
   colorStops: [
@@ -255,19 +255,21 @@ function drawCaption(ctx) {
 
   ctx.globalAlpha = 1;
   ctx.textAlign = 'left';
-  ctx.textBaseline = 'top';
+  // Center each line in its line box, the way Figma places text, so the caption lines up with the frames.
+  ctx.textBaseline = 'middle';
   const temp = Math.round(Weather.get('temperature_2m', SPEC.colorStops[0].temp));
   const wind = Math.round(Weather.get('wind_speed_10m', SPEC.windMin));
   ctx.fillStyle = colors.caption;
   ctx.font = `${caption.weight} ${caption.size}px ${fontFamily}`;
-  ctx.fillText(`${temp}°F · Wind ${wind} mph`, caption.x, caption.y);
+  const line = caption.lineHeight / 2;
+  ctx.fillText(`${temp}°F · Wind ${wind} mph`, caption.x, caption.y + line);
   // Hero effect: wet gloss caption row. Adds a rain line; it disappears when rain reads 0.
   const rain = rainPerHour().toFixed(1);
-  if (Number(rain) > 0) ctx.fillText(`Rain ${rain} in/hr`, caption.x, caption.y + caption.lineHeight);
+  if (Number(rain) > 0) ctx.fillText(`Rain ${rain} in/hr`, caption.x, caption.y + caption.lineHeight + line);
 
   ctx.fillStyle = colors.credit;
   ctx.font = `${credit.weight} ${credit.size}px ${fontFamily}`;
-  ctx.fillText(credit.text, credit.x, credit.y);
+  ctx.fillText(credit.text, credit.x, credit.y + credit.size * 0.6);
 }
 
 function draw() {

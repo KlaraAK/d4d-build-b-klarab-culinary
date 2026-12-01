@@ -20,7 +20,7 @@ Figma project file: https://www.figma.com/design/VT84XoAlgHzFgpPYg5dL3X/d4d-buil
 
 Note on rain: Open-Meteo reports current `precipitation` as the total from the preceding 15 minutes (the response's `interval` field, 900 seconds), not per hour. Convert to in/hr by multiplying by 4 before mapping (0.125 in per 15 min = 0.5 in/hr).
 
-Weather data comes from Open-Meteo. Credit line: "Weather data by Open-Meteo.com", linked to https://open-meteo.com/, shown on the Display, directly under the caption, in the caption band at the bottom of the screen.
+Weather data comes from Open-Meteo. Credit line: "Weather data by Open-Meteo.com (CC BY 4.0)", linked to https://open-meteo.com/, shown on the Display, directly under the caption, in the caption band at the bottom of the screen.
 
 ## Mapping table
 
