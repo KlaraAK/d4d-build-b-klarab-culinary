@@ -85,8 +85,10 @@ const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const size = { from: null, to: null, startedAt: 0, seconds: 0, now: null };
 
 function setup() {
-  pixelDensity(1); // keeps the canvas at true Display size on high-density laptop screens
   createCanvas(DISPLAY_W, DISPLAY_H).parent('display');
+  // Keeps the canvas at true Display size on high-density (Retina) screens. In p5.js 2,
+  // createCanvas resets the density, so this has to come after it.
+  pixelDensity(1);
   colors = {
     ground: token('--color-display-ground'),
     seed: null, // set every frame by the Seed color row
