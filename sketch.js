@@ -26,6 +26,9 @@ const SPEC = {
     droplet: { x: 15, y: 33, w: 14, h: 14, opacity: 0.85 },
   },
 
+  // Touchscreen: when the override ends, the Display eases from the chosen values to live values.
+  returnToLiveSeconds: 5,
+
   // Hero effect: wet gloss. Rain 0 to 0.5 in/hr moves every seed from dry to wet.
   rainMax: 0.5,          // in/hr
   liveRainPerHour: 4,    // live precipitation is the past 15 minutes, so × 4 gives in/hr
@@ -72,11 +75,14 @@ let fontFamily;
 let stops; // the color stops, with each token read into a p5 color
 
 let wetness = 0; // 0 is dry, 1 is fully wet
+let lastMode = null;
+let returningUntil = 0; // while millis() is below this, the Display is easing back to live weather
+const temp = { from: null, to: null, startedAt: 0, seconds: 0, now: null };
 let flowTime = 0; // advances faster in stronger wind
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 // Seed size eases from where it is to where the wind says, over sizeEaseSeconds.
-const size = { from: null, to: null, startedAt: 0, now: null };
+const size = { from: null, to: null, startedAt: 0, seconds: 0, now: null };
 
 function setup() {
   pixelDensity(1); // keeps the canvas at true Display size on high-density laptop screens
@@ -144,8 +150,9 @@ function updateSize() {
     size.from = size.now;
     size.to = target;
     size.startedAt = millis();
+    size.seconds = returning() ? SPEC.returnToLiveSeconds : SPEC.sizeEaseSeconds;
   }
-  const t = constrain((millis() - size.startedAt) / (SPEC.sizeEaseSeconds * 1000), 0, 1);
+  const t = constrain((millis() - size.startedAt) / (size.seconds * 1000), 0, 1);
   const eased = t * t * (3 - 2 * t); // smooth start and stop
   size.now = lerp(size.from, size.to, eased);
 }
@@ -205,11 +212,37 @@ function rainPerHour() {
   return Weather.mode === 'override' ? rain : rain * SPEC.liveRainPerHour;
 }
 
+function returning() {
+  return millis() < returningUntil;
+}
+
+// Notices when the touchscreen override ends, so the Display eases back instead of jumping.
+function updateMode() {
+  const mode = Weather.mode;
+  if (lastMode === 'override' && mode !== 'override') returningUntil = millis() + SPEC.returnToLiveSeconds * 1000;
+  lastMode = mode;
+}
+
+// Temperature changes right away, except when returning to live weather, when it eases over 5 seconds.
+function updateTemperature() {
+  const target = Weather.get('temperature_2m', SPEC.colorStops[0].temp);
+  if (temp.now === null) {
+    temp.from = temp.to = temp.now = target;
+  } else if (target !== temp.to) {
+    temp.from = temp.now;
+    temp.to = target;
+    temp.startedAt = millis();
+    temp.seconds = returning() ? SPEC.returnToLiveSeconds : 0;
+  }
+  const t = temp.seconds ? constrain((millis() - temp.startedAt) / (temp.seconds * 1000), 0, 1) : 1;
+  temp.now = lerp(temp.from, temp.to, t * t * (3 - 2 * t));
+}
+
 function updateWetness() {
   const target = constrain(rainPerHour() / SPEC.rainMax, 0, 1);
   const seconds = deltaTime / 1000;
   if (target > wetness) wetness = Math.min(target, wetness + seconds / SPEC.wetSeconds);
-  else wetness = Math.max(target, wetness - seconds / SPEC.drySeconds);
+  else wetness = Math.max(target, wetness - seconds / (returning() ? SPEC.returnToLiveSeconds : SPEC.drySeconds));
 }
 
 // Caption band: live readout, a rain line while it rains, and the Open-Meteo credit.
@@ -238,9 +271,11 @@ function drawCaption(ctx) {
 }
 
 function draw() {
+  updateMode();
   updateSize();
+  updateTemperature();
   updateWetness();
-  colors.seed = colorForTemperature(Weather.get('temperature_2m', SPEC.colorStops[0].temp)).toString();
+  colors.seed = colorForTemperature(temp.now).toString();
   const ctx = drawingContext;
 
   // The browser canvas accepts any CSS color, including oklch.
