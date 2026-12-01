@@ -51,6 +51,16 @@
     input.style.setProperty("--fill", `${fill}%`);
   }
 
+  // Shows each slider's own value in its label, so a live value outside the range
+  // (such as 34°F, below 41.5) never sits beside a slider that stopped at its end.
+  function showValues() {
+    [sliders.wind, sliders.temperature].forEach((input) => {
+      const output = document.querySelector(`output[for="${input.id}"]`);
+      if (output) output.textContent = `${Math.round(Number(input.value))} ${input.dataset.unit}`;
+    });
+    showRain();
+  }
+
   function showRain() {
     const value = Number(sliders.rain.value);
     document.getElementById("rain-value").textContent = value > 0 ? `${value.toFixed(1)} in/hr` : "None";
@@ -72,7 +82,7 @@
     paint(input);
     input.addEventListener("input", (event) => {
       paint(input);
-      showRain();
+      showValues();
       sendAll();
       // Moving a slider by hand means no preset is chosen anymore.
       if (event.isTrusted) presets.forEach((b) => b.setAttribute("aria-pressed", "false"));
@@ -123,7 +133,7 @@
         sliders.rain.value = rain;
       }
       Object.values(sliders).forEach(paint);
-      showRain();
+      showValues();
       presets.forEach((b) => b.setAttribute("aria-pressed", "false"));
     }
     // When the override ends (timer or Back to live), return to the Default screen.
