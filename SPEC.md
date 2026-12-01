@@ -75,16 +75,22 @@ sketch.js reads the background as `--color-display-bg` by default. Change that n
 
 Touchscreen: 1920 × 1080, landscape. Every control sits in the lower two-thirds. Touch targets are 96 px tall with at least 16 px between them. No hover states, no typing.
 
-| Screen | Control | Mapping row it drives |
-|---|---|---|
-| Default / Current weather | "Take the controls" button | Switches to User control. Display keeps live weather until a slider or preset is touched. |
-| Default / Current weather | (Readouts only: temperature, wind, rain) | None. Shows live values in text. |
-| User control | Wind slider, 1 to 16 mph | Wind speed rows (seed diameter, spacing, flow) |
-| User control | Temperature slider, 41.5 to 77°F | Seed color row |
-| User control | Rain slider, 0 to 0.5 in/hr | Hero effect: wet gloss rows |
-| User control | Presets: Calm morning (45°F, 2 mph, no rain), Windy afternoon (77°F, 16 mph, no rain), Rainy evening (66°F, 9 mph, 0.5 in/hr) | Sets all three sliders at once, so it drives all rows. |
-| User control | "Back to live weather" button | Ends the override right away. |
-| (Nobody touches the screen) | After 2 minutes without a touch (`overrideMinutes: 2` in weather.js) | Returns to live weather and the Default screen. The Display eases from the chosen values to live values over 5 seconds. |
+| Screen | Control | Mapping row it drives | Message sent to the Display |
+|---|---|---|---|
+| Default / Current weather | "Take the controls" button | Switches to User control. Display keeps live weather until a slider or preset is touched. | None. It only changes the touchscreen screen. |
+| Default / Current weather | (Readouts only: temperature, wind, rain) | None. Shows live values in text, with rain converted to in/hr. | None. Listens for `weather-state` from the Display. |
+| User control | Wind slider, 1 to 16 mph | Wind speed rows (seed diameter, spacing, flow) | `weather-override` with all three slider values |
+| User control | Temperature slider, 41.5 to 77°F | Seed color row | `weather-override` with all three slider values |
+| User control | Rain slider, 0 to 0.5 in/hr | Hero effect: wet gloss rows | `weather-override` with all three slider values (rain in in/hr) |
+| User control | Presets: Calm morning (45°F, 2 mph, no rain), Windy afternoon (77°F, 16 mph, no rain), Rainy evening (66°F, 9 mph, 0.5 in/hr) | Sets all three sliders at once, so it drives all rows. | `control` with name `preset` (calm, windy, or rainy), then `weather-override` with the preset's values |
+| User control | "Back to live weather" button | Ends the override right away and returns to the Default screen. | `weather-live` |
+| (Nobody touches the screen) | After 2 minutes without a touch | Returns to live weather and the Default screen. | `weather-live` (weather.js also ends the override on its own timer) |
+
+Override duration: 2 minutes (`overrideMinutes: 2` in weather.js). Every new touch restarts the count, and the touchscreen shows "Live weather returns in m:ss".
+
+Returning to live weather: the Display eases from the chosen values to live values over 5 seconds (seed size, color, and wetness), instead of jumping.
+
+Sliders send all three values together so the Display always reads rain in in/hr during an override. Live rain from Open-Meteo is the past 15 minutes, so the Display multiplies it by 4.
 
 Reference frames and screen exports are in `design/`:
 
