@@ -26,6 +26,15 @@ const SPEC = {
     droplet: { x: 15, y: 33, w: 14, h: 14, opacity: 0.85 },
   },
 
+  // Row: Silk light shader (over the whole Display, before the caption)
+  silk: {
+    lightDry: 0.24,      // fold crests move 24% toward --color-creamy-white-100 with no rain
+    lightWet: 0.32,      // and 32% at 0.5 in/hr
+    shadow: 0.45,        // fold troughs move up to 45% toward --color-display-ground
+    wave: 6,             // px the image ripples, like looking through moving water
+    glow: 0.45,          // strength of the soft glow around bright highlights
+  },
+
   // Touchscreen: when the override ends, the Display eases from the chosen values to live values.
   returnToLiveSeconds: 5,
 
@@ -65,12 +74,61 @@ const SPEC = {
   spacingWindy: 0.53,    // tightens to this at 16 mph, so no gaps open between large seeds
 };
 
+// Shader: dreamy silk light. Runs over each finished frame, before the caption is drawn.
+const SILK_SHADER = `
+precision highp float;
+varying vec2 vTexCoord;
+uniform sampler2D tex0;
+uniform vec2 texelSize;
+uniform float uTime;
+uniform float uSwirl;
+uniform float uWet;
+uniform vec3 uLight;
+uniform vec3 uShadow;
+uniform float uLightMin;
+uniform float uLightMax;
+uniform float uShadowMax;
+uniform float uWave;
+uniform float uGlow;
+
+// The same ribbon folds the seeds move in (fold() in sketch.js), so the light lies along them.
+float lift(vec2 p) {
+  float f = sin(p.y * 5.2 + p.x * 2.1 + uTime * 1.3 + sin(p.x * 3.4 - uTime * 0.7) * 1.4 * uSwirl);
+  float r = sin(p.x * 4.3 - p.y * 1.7 - uTime * 0.9 + cos(p.y * 2.6 + uTime * 0.5) * 1.2 * uSwirl);
+  return f * 0.6 + r * 0.4;
+}
+
+void main() {
+  vec2 uv = vTexCoord;
+  // Wavy: a slow ripple, a few pixels deep, like looking through moving water.
+  uv += vec2(sin(uv.y * 22.0 + uTime * 2.3), sin(uv.x * 16.0 + uTime * 1.9)) * texelSize * uWave;
+  vec3 color = texture2D(tex0, uv).rgb;
+
+  // Dreamy: a soft glow that spreads from the brightest highlights.
+  vec3 glow = vec3(0.0);
+  for (int i = 0; i < 8; i++) {
+    float a = float(i) * 0.785398;
+    vec2 o = vec2(cos(a), sin(a)) * texelSize * 18.0;
+    glow += max(texture2D(tex0, uv + o).rgb - 0.55, 0.0);
+  }
+  color += glow / 8.0 * uGlow;
+
+  // Silk light: crests of the folds catch the light, troughs fall into shadow.
+  float l = lift(vec2(uv.x, 1.0 - uv.y));
+  float light = mix(uLightMin, uLightMax, uWet);
+  color = mix(color, uLight, max(l, 0.0) * light);
+  color = mix(color, uShadow, max(-l, 0.0) * uShadowMax);
+  gl_FragColor = vec4(color, 1.0);
+}
+`;
+
 // Reads a token from the @theme block in app.css.
 function token(name) {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
 
 let colors;
+let silk; // the silk-light filter shader
 let fontFamily;
 let stops; // the color stops, with each token read into a p5 color
 
@@ -97,6 +155,7 @@ function setup() {
     credit: token('--color-display-credit'),
   };
   fontFamily = token('--font-sans');
+  silk = createFilterShader(SILK_SHADER);
   stops = SPEC.colorStops.map((stop) => ({ temp: stop.temp, color: color(token(stop.token)) }));
 }
 
@@ -274,6 +333,29 @@ function drawCaption(ctx) {
   ctx.fillText(credit.text, credit.x, credit.y + credit.size * 0.6);
 }
 
+function rgbOf(cssColor) {
+  const c = color(cssColor);
+  return [red(c) / 255, green(c) / 255, blue(c) / 255];
+}
+
+// Row: Silk light shader. Uses the same flow time and swirl as the seed folds, and the wetness
+// from the rain rows, so the light drifts faster in wind and shines brighter in rain.
+function applySilk(flow) {
+  silk.setUniform('uTime', flowTime);
+  silk.setUniform('uSwirl', flow.swirl);
+  silk.setUniform('uWet', wetness);
+  silk.setUniform('uLight', rgbOf(colors.shine));
+  silk.setUniform('uShadow', rgbOf(colors.ground));
+  silk.setUniform('uLightMin', SPEC.silk.lightDry);
+  silk.setUniform('uLightMax', SPEC.silk.lightWet);
+  silk.setUniform('uShadowMax', SPEC.silk.shadow);
+  silk.setUniform('uWave', SPEC.silk.wave);
+  silk.setUniform('uGlow', SPEC.silk.glow);
+  drawingContext.setTransform(1, 0, 0, 1, 0, 0);
+  drawingContext.globalAlpha = 1;
+  filter(silk);
+}
+
 function draw() {
   updateMode();
   updateSize();
@@ -323,7 +405,8 @@ function draw() {
     }
   }
   if (wetness > 0) drawWater(ctx, seeds);
-  drawCaption(ctx);
+  applySilk(flow);
+  drawCaption(drawingContext);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
 }
